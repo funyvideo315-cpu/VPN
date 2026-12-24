@@ -1,0 +1,81 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    name: Build RelayShift VPN Debug APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Accept Android SDK licenses
+        run: yes | sdkmanager --licenses || true
+
+      - name: Install dependencies
+        run: npm install --legacy-peer-deps
+
+      - name: Build web app
+        run: npm run build
+
+      - name: Prepare Capacitor Android project
+        run: |
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
+          npx cap sync android
+
+      - name: Apply RelayShift app icon (best effort)
+        run: |
+          if [ -f "public/pwa-512x512.png" ] && command -v convert >/dev/null 2>&1; then
+            for dir in android/app/src/main/res/mipmap-*; do
+              if [ -d "$dir" ]; then
+                case "$dir" in
+                  *mdpi) size="48x48" ;;
+                  *hdpi) size="72x72" ;;
+                  *xhdpi) size="96x96" ;;
+                  *xxhdpi) size="144x144" ;;
+                  *xxxhdpi) size="192x192" ;;
+                  *) size="192x192" ;;
+                esac
+                convert public/pwa-512x512.png -resize "$size" "$dir/ic_launcher.png" || true
+                convert public/pwa-512x512.png -resize "$size" "$dir/ic_launcher_round.png" || true
+                convert public/pwa-512x512.png -resize "$size" "$dir/ic_launcher_foreground.png" || true
+              fi
+            done
+          fi
+
+      - name: Build Debug APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Rename APK output
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk RelayShift-VPN-debug.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: RelayShift-VPN-debug-apk
+          path: RelayShift-VPN-debug.apk
+          if-no-files-found: error

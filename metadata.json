@@ -1,0 +1,6 @@
+{
+  "name": "RelayShift VPN",
+  "description": "Global VPN web console with 24+ country locations, automatic 5-minute server rotation on Free plan, and fixed dedicated server lock on Premium.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
